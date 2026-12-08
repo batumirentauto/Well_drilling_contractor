@@ -1,0 +1,30 @@
+# Virtual environments
+.venv
+.venv/
+venv/
+env/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Local & generated data
+data/
+site_data/
+
+# Environment & secrets
+.env
+.env.*
+
+# Logs & databases
+*.log
+*.db
+*.sqlite
+*.sqlite3
+
+# OS files
+.DS_Store
+Thumbs.db
