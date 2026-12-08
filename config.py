@@ -14,6 +14,8 @@ PHOTOS_DIR = DATA_DIR / "photos"
 DB_PATH = DATA_DIR / "well_drilling.db"
 EXCEL_PATH = DATA_DIR / "well_drilling.xlsx"
 JSON_PATH = DATA_DIR / "well_drilling.json"
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+IS_RAILWAY = bool(os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("RAILWAY_PROJECT_ID"))
 
 # Ensure directories exist
 DATA_DIR.mkdir(parents=True, exist_ok=True)

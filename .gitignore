@@ -13,7 +13,8 @@ __pycache__/
 
 # Local & generated data
 data/
-site_data/
+site_data/gm1_enriched.json
+site_data/pavel_add_12.json
 
 # Environment & secrets
 .env

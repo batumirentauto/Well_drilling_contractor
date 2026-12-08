@@ -1114,6 +1114,10 @@ def render_directory_page(leads: List[Dict[str, Any]]) -> str:
     <h1>Water Well Drilling, Geothermal &amp; Pump Service — {len(leads)} Витрин</h1>
     <p class="sub">EN-версии без переключателя языков · RU-версии для проверки · Собрано по базе Site1 + GM1 ({len(leads)} компаний · 4 404 отзыва · {cnt_photos} компаний с фото из отзывов)</p>
 
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:22px;">
+      <a href="/askar" style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:14px;background:#131c2c;border:1px solid rgba(56,189,248,0.4);color:#fff;text-decoration:none;font-weight:800;"><span>👨‍💼 Звонилка: Аскар (Well Drilling)</span><span style="font-size:12px;color:#7dd3fc;background:rgba(56,189,248,0.14);padding:3px 9px;border-radius:999px;">50 лидов →</span></a>
+    </div>
+
     <div class="controls">
       <input id="q" class="search-in" type="search" placeholder="Поиск по названию, городу, штату...">
       <button type="button" class="filter-btn active" data-tag="all">Все ({len(leads)})</button>

@@ -194,6 +194,38 @@ def main():
 
                     print(f"  Checked {'RU' if is_ru else 'EN'} /{lead['slug']} (name len={len(lead['name'])}, heroBottom@1440={metrics['heroBottom']}px)")
 
+            # Check Askar Dialer (/askar) across Mobile, iPad, Desktop (RU & EN modes)
+            for vp_name, w, h in [("mobile_375", 375, 812), ("ipad_768", 768, 1024), ("desktop_1280", 1280, 800)]:
+                page.set_viewport_size({"width": w, "height": h})
+                resp = page.goto("http://127.0.0.1:8791/askar", wait_until="networkidle", timeout=15000)
+                if not resp or resp.status != 200:
+                    failures.append(f"[{vp_name}] /askar: HTTP {resp.status if resp else 'ERR'}")
+                    continue
+                for test_lang in ("RU", "EN"):
+                    page.locator(f'.lang-btn[data-lang="{test_lang}"]').click()
+                    dm = page.evaluate("""() => {
+                      const docOverflow = document.documentElement.scrollWidth - window.innerWidth;
+                      const bodyTxt = document.body.innerText;
+                      return {
+                        docOverflow,
+                        hasOutbound: bodyTxt.includes('+1 (585) 438-0111'),
+                        hasTaboo: bodyTxt.includes("Who I’m talking with?") || bodyTxt.includes("Who I'm talking with?"),
+                        outcomeBtns: document.querySelectorAll('.outcome-btn').length,
+                        leadCountOption: document.querySelectorAll('#leadQuickSelect option').length,
+                      };
+                    }""")
+                    if dm["docOverflow"] > 1:
+                        failures.append(f"[{vp_name}] /askar ({test_lang}): DIALER OVERFLOW {dm['docOverflow']}px")
+                    if not dm["hasOutbound"]:
+                        failures.append(f"[{vp_name}] /askar ({test_lang}): MISSING OUTBOUND NUMBER")
+                    if not dm["hasTaboo"]:
+                        failures.append(f"[{vp_name}] /askar ({test_lang}): MISSING TABOO ALERT")
+                    if dm["outcomeBtns"] != 7:
+                        failures.append(f"[{vp_name}] /askar ({test_lang}): EXPECTED 7 OUTCOME BUTTONS, GOT {dm['outcomeBtns']}")
+                    if dm["leadCountOption"] != 50:
+                        failures.append(f"[{vp_name}] /askar ({test_lang}): EXPECTED 50 LEADS, GOT {dm['leadCountOption']}")
+            print("  Checked Dialer /askar (50 leads, 7 outcomes, EN/RU, Mobile/iPad/Desktop)")
+
             browser.close()
     finally:
         proc.terminate()
