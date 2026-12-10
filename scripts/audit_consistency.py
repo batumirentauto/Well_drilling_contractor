@@ -29,6 +29,10 @@ CLICHE_BANNED = [
     "we are #1", "we're #1", "number one", "best in town", "world-class",
     "unmatched", "premier choice", "мы первые", "номер один",
 ]
+WARM_STATES = {"FL", "HI", "LA", "TX", "AZ", "CA", "MS", "AL", "GA", "SC"}
+CLIMATE_BANNED_RE = re.compile(r"\b(freeze[- ]?thaw|frost\s+heave|winter\s+ice|snow\s+plow|freezing\s+winter)\b", re.I)
+ADDR_CITY_STATE_RE = re.compile(r",\s*([^,]{2,40}),\s*([A-Z]{2})(?:\s+\d{5})?(?:,\s*United States)?\s*$")
+GOOGLE_TAIL_RE = re.compile(r"\b(?:Positive|Critical)\s+(?:Professionalism|Punctuality|Quality|Responsiveness|Value)|\bServices\s+(?:Pump|Well|Plumbing|Water|Install|Repair)", re.I)
 
 
 def extract_section(html_txt: str, pattern: str) -> str:
@@ -57,6 +61,22 @@ def main():
         has_emerg = "emergency_water" in svcs
         has_eq = bool(lead.get("equipment"))
         has_photos = any(bool(r.get("photos")) for r in (lead.get("reviews") or []))
+
+        # 0. Zonus Site Quality checks (City Accuracy, Duplicate Photos, Clean Review Text)
+        addr_m = ADDR_CITY_STATE_RE.search(lead.get("address") or "")
+        if addr_m:
+            ac, ast = addr_m.group(1).strip(), addr_m.group(2).strip().upper()
+            if ac.lower() != (lead.get("city") or "").lower() or ast != (lead.get("state") or "").upper():
+                failures.append(f"[{slug}] City/State mismatch: lead=({lead.get('city')}, {lead.get('state')}) vs address=({ac}, {ast})")
+
+        seen_photos = set()
+        for r in (lead.get("reviews") or []):
+            if GOOGLE_TAIL_RE.search(r.get("text") or ""):
+                failures.append(f"[{slug}] Review by {r.get('author')} still has Google Maps Positive/Services tail")
+            for pu in (r.get("photos") or []):
+                if pu in seen_photos:
+                    failures.append(f"[{slug}] Duplicate review photo: {pu}")
+                seen_photos.add(pu)
 
         for lang, path in [("en", PAGES_DIR / slug / "index.html"), ("ru", PAGES_DIR / slug / "ru" / "index.html")]:
             if not path.exists():
@@ -132,6 +152,8 @@ def main():
             for c in CLICHE_BANNED:
                 if c in low:
                     failures.append(f"[{slug}/{lang}] Cliché violation: '{c}'")
+            if lead.get("state") in WARM_STATES and CLIMATE_BANNED_RE.search(low):
+                failures.append(f"[{slug}/{lang}] Warm-state climate violation ({lead.get('state')})")
             if lang == "en" and "ru-lang-switch" in raw:
                 failures.append(f"[{slug}/{lang}] EN page contains language switcher")
             if lang == "en" and 'href="/"' in raw:

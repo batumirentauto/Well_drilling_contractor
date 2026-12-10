@@ -207,6 +207,77 @@ def clean_owner_response(raw: str) -> str:
     return s
 
 
+GOOGLE_META_TAIL_RE = re.compile(
+    r"\s*(?:Positive|Critical)\s+(?:Professionalism|Punctuality|Quality|Responsiveness|Value).*$",
+    re.S | re.I,
+)
+GOOGLE_SVC_TAIL_RE = re.compile(
+    r"\s*Services\s+(?:Pump|Well|Plumbing|Water|Install|Repair|Faucet|Pipe|Drain|Heating|Sewer).*$",
+    re.S | re.I,
+)
+ADDR_CITY_STATE_RE = re.compile(
+    r",\s*([^,]{2,40}),\s*([A-Z]{2})(?:\s+\d{5})?(?:,\s*United States)?\s*$"
+)
+FOREIGN_BRAND_RE = re.compile(
+    r"\b([A-Z][A-Za-z&'\-]{1,18}(?:\s+[A-Z][A-Za-z&'\-]{1,18}){0,2}\s+(?:Well|Drilling|Pump|Water|Plumbing|Company|LLC|Inc\.?))\b"
+)
+BRAND_STOP_FIRST = {
+    "The", "Our", "My", "Their", "This", "That", "New", "Old", "Great", "Best", "Good",
+    "Local", "City", "County", "State", "Deep", "Shallow", "Submersible", "Jet", "Water",
+    "Well", "Pump", "Pressure", "Called", "Had", "Got", "They", "He", "We", "After",
+    "Before", "When", "With", "From", "Very", "Super", "Other", "Another", "Previous",
+    "Original", "First", "Second", "Two", "Three", "Four", "Five", "All", "Any", "Every",
+    "No", "Not", "Just", "Only", "Even", "Still", "Also", "But", "And", "For", "Emergency",
+    "Professional", "Quality", "Fast", "Quick", "Honest", "Fair", "Clean", "Reliable",
+    "Family", "Home", "House", "Farm", "Lawn", "Yard", "Irrigation", "Artesian",
+    "Geothermal", "Residential", "Commercial", "Service", "Services", "Repair",
+    "Replacement", "Installation", "System", "Systems", "Forever", "Advanced",
+}
+
+
+def clean_review_text(raw: str) -> str:
+    """Strip Google Maps scraped 'Positive: Professionalism... Services: ...' metadata tails."""
+    if not raw:
+        return ""
+    s = GOOGLE_META_TAIL_RE.sub("", raw)
+    s = GOOGLE_SVC_TAIL_RE.sub("", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
+def has_foreign_brand(text: str, company_name: str, city: str) -> bool:
+    """Detect mentions of a DIFFERENT company name inside a customer review (Review Entity Hygiene)."""
+    if not text:
+        return False
+    own_norm = re.sub(r"[^a-z0-9\s]", "", (company_name or "").lower())
+    own_tokens = {w for w in own_norm.split() if len(w) >= 3} - {
+        "well", "drilling", "pump", "water", "service", "services", "company", "llc", "inc", "and", "the", "for", "sons", "bros", "brothers",
+    }
+    city_l = (city or "").lower()
+    for m in FOREIGN_BRAND_RE.finditer(text):
+        cand = m.group(1)
+        first_w = cand.split()[0]
+        if first_w in BRAND_STOP_FIRST:
+            continue
+        cand_norm = re.sub(r"[^a-z0-9\s]", "", cand.lower())
+        cand_tokens = {w for w in cand_norm.split() if len(w) >= 3} - {
+            "well", "drilling", "pump", "water", "service", "services", "company", "llc", "inc", "and", "the",
+        }
+        if not cand_tokens:
+            continue
+        # Allow possessive / slight spelling variants of the company's own name (e.g. Pope's vs Popes, Watt's vs Watts)
+        matched_own = any(
+            ct in own_tokens or ct.rstrip("s") in {ot.rstrip("s") for ot in own_tokens}
+            for ct in cand_tokens
+        )
+        if matched_own:
+            continue
+        if city_l and any(ct in city_l for ct in cand_tokens):
+            continue
+        return True
+    return False
+
+
 def is_clean_positive_review(text: str, rating: Optional[float] = 5.0) -> bool:
     if rating is not None and rating < 4.0:
         return False
@@ -385,11 +456,14 @@ def mine_services(
 
     services: List[Dict[str, Any]] = []
 
-    # 1. Water Well Drilling
+    # 1. Water Well Drilling (strictly exclude 'new well pump/tank/switch' false positives!)
     has_drill = (
         any(k in name_l for k in ["drill", "drilling", "well co", "water well", "waterwell"])
         or "drilling" in cat_l
-        or bool(re.search(r"\b(drilled\s+(?:a|our|my|the|new)\s+(?:water\s+)?well|new\s+well|well\s+drilling|drilling\s+rig|artesian\s+well|deep\s+well|shallow\s+well|bore\s+well)\b", rev_blob))
+        or bool(re.search(
+            r"\b(drilled\s+(?:a|our|my|the|new)\s+(?:water\s+)?well|new\s+well(?!\s+(?:pump|tank|switch|cap|head|pipe|line|water|filter|softener|system|pressure))|well\s+drilling|drilling\s+rig|artesian\s+well|deep\s+well(?!\s+pump)|shallow\s+well(?!\s+pump)|bore\s+well)\b",
+            rev_blob,
+        ))
         or "well drilling" in about_l
     )
     if has_drill:
@@ -1187,7 +1261,6 @@ def main():
         name = (comp.get("name") or item["name"] or "").strip()
         state = (comp.get("state") or item["state"] or "").upper().strip()
         city = (comp.get("city") or item["city"] or "").strip()
-        state_ru, tz = STATE_META.get(state, (state, "EST"))
 
         phone = (comp.get("phone") or "").strip()
         phone_e164 = format_phone_e164(phone)
@@ -1197,6 +1270,12 @@ def main():
             or (gm1.get("service_area") or "").strip()
             or (f"{city}, {state}" if city else state)
         )
+        # Geo-Climate & City Accuracy: always take city/state from actual Google Maps address when present!
+        addr_m = ADDR_CITY_STATE_RE.search(address)
+        if addr_m:
+            city = addr_m.group(1).strip()
+            state = addr_m.group(2).strip().upper()
+        state_ru, tz = STATE_META.get(state, (state, "EST"))
         maps_url = (comp.get("maps_url") or item.get("mapsUrl") or gm1.get("maps_url") or "").strip()
         rating = float(comp.get("rating") or 5.0)
         review_count = int(comp.get("reviews_count") or gm1.get("reviews_deep_count") or 0)
@@ -1213,7 +1292,7 @@ def main():
         for rv in deep_raw:
             author = (rv.get("author_name") or "").strip()
             r_val = float(rv.get("rating")) if rv.get("rating") is not None else 5.0
-            txt = (rv.get("text") or "").strip()
+            txt = clean_review_text(rv.get("text") or "")
             resp = clean_owner_response(rv.get("owner_response") or "")
             ak = author.lower()
             if author and ak not in deep_by_author:
@@ -1224,7 +1303,7 @@ def main():
                     "text": txt,
                     "ownerResponse": resp,
                 }
-            if author and ak not in seen_authors and is_clean_positive_review(txt, r_val):
+            if author and ak not in seen_authors and is_clean_positive_review(txt, r_val) and not has_foreign_brand(txt, name, city):
                 seen_authors.add(ak)
                 p_list = list(by_auth_photos.get(ak) or [])
                 deep_positive.append({
@@ -1244,10 +1323,10 @@ def main():
             ak = author.lower()
             gmatch = deep_by_author.get(ak)
             r_val = gmatch["rating"] if gmatch else (float(rv["rating"]) if rv.get("rating") is not None else 5.0)
-            txt = (rv.get("review_text") or "").strip()
+            txt = clean_review_text(rv.get("review_text") or "")
             p_list = list(by_rid_photos.get(rid) or by_auth_photos.get(ak) or [])
 
-            if not author or not is_clean_positive_review(txt, r_val):
+            if not author or not is_clean_positive_review(txt, r_val) or has_foreign_brand(txt, name, city):
                 continue
 
             if ak in seen_authors:

@@ -1505,19 +1505,19 @@ def render_dialer_html(mgr: dict, leads: list) -> str:
         closeSameFull: `“Got it, sending that right now — it’ll come from this same number.\nTake a look whenever you have a minute, and I'll give you a quick ring tomorrow to see what you think. Works for you?”\n[пауза до "Yeah" / "Sure"]\n${{lead.owner ? `“Appreciate it, ${{lead.owner}}. Have a great rest of your day.”` : `“Appreciate it. Have a great rest of your day.”`}}`,
         closeOtherFull: `“Got it, sending it over to [that number / your email] right now — it'll come from ${{caller}}.\nTake a look whenever you get a chance, and I'll give you a quick ring tomorrow to get your thoughts. Works for you?”\n[пауза до "Yeah" / "Sure"]\n${{lead.owner ? `“Appreciate it, ${{lead.owner}}. Have a great rest of your day.”` : `“Appreciate it. Have a great rest of your day.”`}}`,
 
-        sms1: `Hey ${{lead.owner || 'there'}}, ${{caller}} here! Here's the sample page I put together for ${{biz}}:`,
+        sms1: `Hey ${{lead.owner || 'there'}}, ${{caller}} here! Here's the website mockup I put together for ${{biz}}:`,
         sms2: url,
         sms3: `Take a quick look whenever you have a minute — no pressure. If you'd like to add any photos of your crew or equipment, just reply right to this number (${{OUTGOING_PRETTY}}).`,
 
-        emailSubject: `Sample page for ${{biz}}`,
+        emailSubject: `Website mockup for ${{biz}}`,
         emailBody:
 `Hi ${{lead.owner || biz + ' Team'}},
 
-Thanks for taking my call today! Here is the sample page I put together for ${{biz}} based on your Google listing in ${{city}}:
+Thanks for taking my call today! Here is the website mockup I put together for ${{biz}} in ${{city}}:
 
 ${{url}}
 
-Checking it out doesn't cost anything — take a quick look whenever you have a moment, no pressure. If you'd like to tweak anything or add photos of your rigs and finished work, just reply here or text me at ${{OUTGOING_PRETTY}}.
+Take a quick look whenever you have a moment — no pressure. If you'd like to tweak anything or add photos of your rigs and finished work, just reply here or text me at ${{OUTGOING_PRETTY}}.
 
 Best regards,
 ${{caller}} | Zonus

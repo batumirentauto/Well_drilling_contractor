@@ -418,6 +418,20 @@ def render_contractor_page(lead: Dict[str, Any], css_v: str, js_v: str, is_ru: b
     if not calc_service_opts:
         calc_service_opts = [("pump_replace", "Обслуживание скважины" if is_ru else "Well System Service")]
 
+    default_price_map = {
+        "drill_new": "$7,800 – $14,500",
+        "drill_turnkey": "$10,800 – $18,500",
+        "pump_replace": "$2,100 – $3,600",
+        "pump_repair": "$450 – $980",
+        "pressure_tank": "$1,350 – $2,250",
+        "irrigation_well": "$6,500 – $11,800",
+        "water_treatment": "$2,100 – $3,800",
+        "well_rehab": "$3,400 – $5,800",
+        "geothermal": "$12,000 – $21,000",
+        "emergency_water": "$650 – $1,450",
+    }
+    initial_calc_price = default_price_map.get(calc_service_opts[0][0], "$2,100 – $3,600")
+
     calc_svc_btns_html = "\n".join(
         f'<button type="button" class="calc-btn {"active" if i == 0 else ""}" data-group="service" data-val="{esc(val)}">{esc(lbl)}</button>'
         for i, (val, lbl) in enumerate(calc_service_opts)
@@ -948,7 +962,7 @@ def render_contractor_page(lead: Dict[str, Any], css_v: str, js_v: str, is_ru: b
           <div class="calc-receipt">
             <div>
               <div class="receipt-kicker">{'Ориентировочный расчёт' if is_ru else 'Estimated Project Range'}</div>
-              <div id="calcRangeVal" class="receipt-price">$2,100 – $3,600</div>
+              <div id="calcRangeVal" class="receipt-price">{esc(initial_calc_price)}</div>
               <div class="receipt-lines">
                 <div class="receipt-line"><span>{'Услуга' if is_ru else 'Scope'}</span><strong id="rcptSvc">—</strong></div>
                 <div class="receipt-line"><span>{esc(rcpt_scale_lbl)}</span><strong id="rcptScale">—</strong></div>
